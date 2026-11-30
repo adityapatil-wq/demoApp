@@ -1,0 +1,41 @@
+# Version control
+.git
+.gitignore
+
+# Docker files themselves
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Flutter / Dart build artifacts and caches (rebuilt inside the image)
+.dart_tool/
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+coverage/
+
+# Native platform folders not needed for the web build
+android/
+ios/
+macos/
+linux/
+windows/
+
+# IDE / OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Backend, secrets and node deps are not part of the web image
+server/
+.env
+.env.example
+node_modules/
+
+# Docs and misc
+README.md
+*.log
