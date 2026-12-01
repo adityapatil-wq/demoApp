@@ -1,0 +1,17 @@
+# ClusterIP only: the admin UI is never exposed outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-express
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: mongo-express
+    app.kubernetes.io/part-of: todo-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mongo-express
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http

@@ -1,0 +1,15 @@
+# Non-secret settings for the Express API (server/index.js reads these).
+# The MongoDB connection string contains a password, so it lives in the
+# "api-secret" Secret instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: todo-app
+data:
+  DB_NAME: To-do-app
+  PORT: "3000"
+  NODE_ENV: production

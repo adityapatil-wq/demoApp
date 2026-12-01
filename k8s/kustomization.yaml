@@ -1,0 +1,15 @@
+# Lets you apply the whole app (minus optional Mongo Express and the Secrets)
+# with one command:   kubectl apply -k k8s/
+# Also the hook for CI later:  kustomize edit set image aditya9790/demoapp-web=aditya9790/demoapp-web:<tag>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - mongo-service.yaml
+  - mongo-statefulset.yaml
+  - api-configmap.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - ingress.yaml

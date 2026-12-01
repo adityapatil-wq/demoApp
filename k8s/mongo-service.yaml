@@ -1,0 +1,20 @@
+# Headless Service for MongoDB (clusterIP: None).
+# - Gives the StatefulSet pod a stable DNS name:  mongodb-0.mongodb.todo-app.svc.cluster.local
+# - The plain name "mongodb" resolves directly to the pod IP.
+# - Type is not NodePort/LoadBalancer, so MongoDB is NOT reachable from outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/part-of: todo-app
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: mongodb
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: mongodb

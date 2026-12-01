@@ -50,3 +50,7 @@ app.*.map.json
 # Secrets and server deps
 .env
 node_modules/
+
+# Kubernetes: never commit real secret manifests
+k8s/*.local.yaml
+k8s/*secret*.local.*

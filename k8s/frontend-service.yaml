@@ -1,0 +1,18 @@
+# ClusterIP Service for the Flutter Web pods ("web:8080"). The browser reaches it
+# through the Ingress, not directly.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/part-of: todo-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

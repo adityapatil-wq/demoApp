@@ -1,0 +1,8 @@
+# Namespace: a named "folder" inside the cluster. Every resource of the
+# to-do app lives here, so it can be listed, secured and deleted as a group.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: todo-app
+  labels:
+    app.kubernetes.io/part-of: todo-app

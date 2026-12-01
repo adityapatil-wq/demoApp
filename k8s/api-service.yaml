@@ -1,0 +1,18 @@
+# ClusterIP Service: one stable internal address ("api:3000") that load-balances
+# across all ready API pods. Reached from outside only through the Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: todo-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
