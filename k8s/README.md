@@ -27,7 +27,8 @@ Everything lives in the namespace **`todo-app`**. MongoDB and Mongo Express are 
 | `api-configmap.yaml` | ConfigMap `api-config` (`DB_NAME`, `PORT`, `NODE_ENV`) |
 | `api-deployment.yaml` / `api-service.yaml` | Express API Deployment + ClusterIP Service |
 | `frontend-deployment.yaml` / `frontend-service.yaml` | Flutter/nginx Deployment + ClusterIP Service |
-| `ingress.yaml` | Routes `/todos` → api, `/` → web |
+| `create-tls.sh` | Self-signed certificate for `todo.local` → Secret `todo-tls` (nothing written to the repo) |
+| `ingress.yaml` | Host `todo.local` over HTTPS: `/todos` → api, `/` → web. Also a no-host fallback rule for plain `http://localhost` |
 | `kustomization.yaml` | Lets `kubectl apply -k k8s/` apply all of the above in one go |
 | `mongo-express/` | Optional admin UI (separate folder, so it's not applied by default) |
 
@@ -161,6 +162,32 @@ open http://localhost:8088
 minikube tunnel           # keep this terminal open
 open http://localhost
 ```
+
+### 12b. Host-based routing + HTTPS (`https://todo.local:8443`)
+
+`ingress.yaml` has a rule for host **`todo.local`** with TLS (Secret `todo-tls`). Ingress picks the rule by the
+browser's `Host` header, so one cluster entry point can serve many sites; TLS means the controller holds the
+certificate and speaks HTTPS to the browser, then plain HTTP to the pods inside the cluster.
+
+```bash
+./k8s/create-tls.sh                       # self-signed cert -> Secret todo-tls (needed before applying ingress.yaml)
+kubectl apply -f k8s/ingress.yaml
+echo "127.0.0.1 todo.local" | sudo tee -a /etc/hosts     # map the name to your Mac (one time)
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8443:443
+open https://todo.local:8443              # browser warns "not private": Advanced -> Proceed (self-signed)
+```
+Test without touching `/etc/hosts`:
+```bash
+curl -sk --resolve todo.local:8443:127.0.0.1 https://todo.local:8443/todos
+echo | openssl s_client -connect localhost:8443 -servername todo.local 2>/dev/null | openssl x509 -noout -subject
+```
+Notes:
+- `http://todo.local` gets a `308` redirect to `https://todo.local` (no port). With a port-forward that lands on
+  port 443, so open the `https://…:8443` URL directly. With `minikube tunnel` (ports 80/443) the redirect works as-is.
+- The second, host-less rule keeps `http://localhost:8088` working. Delete that rule to serve only `todo.local`.
+- Self-signed certificates are for learning. In real clusters use cert-manager + Let's Encrypt, which creates and renews
+  the same kind of `kubernetes.io/tls` Secret automatically.
+- Check: `kubectl describe ingress todo-app -n todo-app` shows `TLS: todo-tls terminates todo.local`.
 
 ### 13. Test CRUD
 In the browser: add, tick, edit, delete a to-do. From the terminal (through the Ingress, same as the browser):

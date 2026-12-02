@@ -1,10 +1,15 @@
-# Ingress: the single HTTP entry point from outside the cluster.
+# Ingress: the single HTTP(S) entry point from outside the cluster.
 # Browser and API share one origin, so no CORS and no hardcoded IPs:
 #   /todos...  -> api:3000   (the Express routes already start with /todos)
 #   /...       -> web:8080   (Flutter app, SPA fallback handled by nginx)
-# /health of the API is deliberately NOT exposed.
-# No "host" rule: it answers on whatever address you reach the controller with
-# (http://localhost via `minikube tunnel`, or a port-forward).
+# The API's /health is deliberately NOT exposed.
+#
+# Host-based routing + TLS:
+#   - Rule 1 only matches requests whose Host header is "todo.local" (HTTPS, cert in Secret todo-tls).
+#     ingress-nginx automatically redirects http://todo.local -> https://todo.local.
+#   - Rule 2 has no host, so it still answers plain http://localhost (the old port-forward way).
+#     Remove rule 2 if you want the app reachable ONLY via https://todo.local.
+# Create the certificate Secret first:  ./k8s/create-tls.sh
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -16,7 +21,28 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-body-size: 16k
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - todo.local
+      secretName: todo-tls
   rules:
+    - host: todo.local
+      http:
+        paths:
+          - path: /todos
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
     - http:
         paths:
           - path: /todos
