@@ -26,6 +26,7 @@ Everything lives in the namespace **`todo-app`**. MongoDB and Mongo Express are 
 | `mongo-statefulset.yaml` | StatefulSet `mongodb` + its PersistentVolumeClaim (via `volumeClaimTemplates`) |
 | `api-configmap.yaml` | ConfigMap `api-config` (`DB_NAME`, `PORT`, `NODE_ENV`) |
 | `api-deployment.yaml` / `api-service.yaml` | Express API Deployment + ClusterIP Service |
+| `api-hpa.yaml` | `HorizontalPodAutoscaler` for `deploy/api` (2–5 pods @ 50% CPU) |
 | `frontend-deployment.yaml` / `frontend-service.yaml` | Flutter/nginx Deployment + ClusterIP Service |
 | `create-tls.sh` | Self-signed certificate for `todo.local` → Secret `todo-tls` (nothing written to the repo) |
 | `ingress.yaml` | Host `todo.local` over HTTPS: `/todos` → api, `/` → web. Also a no-host fallback rule for plain `http://localhost` |
@@ -36,6 +37,8 @@ Everything lives in the namespace **`todo-app`**. MongoDB and Mongo Express are 
 | `rolling-update.sh` | Verifies zero-downtime `RollingUpdate` + `rollout undo` on `deploy/api` while polling `/health` |
 | `restart-policy/` | `Job` (`OnFailure`), one-shot `Pod` (`Never`), and `demo-restart-policies.sh` test script |
 | `services/` | `NodePort`, `LoadBalancer`, `ExternalName` manifests + `verify-services.sh` (DNS, Types, Discovery) |
+| `hpa-load-test.sh` | Generates HTTP load on `api` and watches scale-up / scale-down with `kubectl get hpa -w` |
+| `monitoring/` | Helm values (`values.yaml`) + `setup-monitoring.sh` for `kube-prometheus-stack` (Prometheus & Grafana) |
 
 > A separate `mongo-pvc.yaml` was not needed: the StatefulSet's `volumeClaimTemplates` creates the PVC
 > `data-mongodb-0` automatically. That is the standard pattern for StatefulSets.
@@ -383,6 +386,21 @@ Both `dashboard` and `metrics-server` addons integrate so the Dashboard renders 
 - **Discovery**: `EndpointSlices` (driven by pod labels + readiness probes), `kube-proxy` iptables NAT rules (`KUBE-SVC-*`), and kubelet env-var injection (`API_SERVICE_HOST`, `WEB_SERVICE_HOST`).
 ```bash
 ./k8s/services/verify-services.sh
+```
+
+### 6. Autoscaling (HPA)
+`api-hpa.yaml` attaches an `autoscaling/v2` `HorizontalPodAutoscaler` to `Deployment/api` (`minReplicas: 2`, `maxReplicas: 5`, target `50%` of `50m` CPU request = `25m`/pod, `scaleDown.stabilizationWindowSeconds: 30`), backed by the `metrics-server` Minikube addon:
+```bash
+./k8s/hpa-load-test.sh   # generates load on api:3000/todos and runs `kubectl get hpa -w`
+```
+
+### 7. Monitoring (Prometheus & Grafana via Helm)
+`k8s/monitoring/values.yaml` deploys `prometheus-community/kube-prometheus-stack` into the `monitoring` namespace (Prometheus, `node-exporter`, `kube-state-metrics`, and Grafana with built-in Kubernetes CPU & memory dashboards and local anonymous Viewer access):
+```bash
+./k8s/monitoring/setup-monitoring.sh install        # install/upgrade Prometheus + Grafana
+./k8s/monitoring/setup-monitoring.sh status         # show pods, services, and admin password
+./k8s/monitoring/setup-monitoring.sh port-forward   # expose Grafana at http://127.0.0.1:3000
+# Cluster CPU & Memory dashboard: /d/efa86fd1d0c121a26444b636a3f509a8/kubernetes-compute-resources-cluster
 ```
 
 ---

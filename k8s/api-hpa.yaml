@@ -1,0 +1,39 @@
+# HorizontalPodAutoscaler for the Express API Deployment.
+# Scales between 2 and 5 pods targeting 50% average CPU utilization
+# (50% of the 50m CPU request = 25m per pod).
+# Requires the metrics-server Minikube addon (`minikube addons enable metrics-server`).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: todo-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
