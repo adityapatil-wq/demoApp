@@ -1,0 +1,48 @@
+# Standalone Pod demonstrating restartPolicy: Never.
+# Runs a one-shot Service DNS & env-var discovery inspection in namespace todo-app.
+# Even if it fails, kubelet will NEVER restart the container (RESTARTS stays 0)
+# so logs and exit status remain intact for inspection.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: todo-discovery-oneshot
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: todo-discovery-oneshot
+    app.kubernetes.io/part-of: todo-app
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: inspect
+      image: aditya9790/todo-api:latest
+      imagePullPolicy: IfNotPresent
+      command:
+        - sh
+        - -c
+        - |
+          echo "=== Service Environment Variables ==="
+          env | grep -E '^(API|WEB|MONGO_EXPRESS|KUBERNETES)_SERVICE_' | sort
+          echo "=== CoreDNS Resolution ==="
+          nslookup api.todo-app.svc.cluster.local
+          nslookup web.todo-app.svc.cluster.local
+          nslookup mongodb.todo-app.svc.cluster.local
+          nslookup mongodb-0.mongodb.todo-app.svc.cluster.local
+      resources:
+        requests:
+          cpu: 20m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]

@@ -1,0 +1,21 @@
+# NodePort Service for the Flutter Web frontend.
+# Opens port 30080 on the Minikube node IP (192.168.49.2:30080).
+# On macOS with the Docker driver, use `minikube service web-nodeport -n todo-app --url`
+# to tunnel it to localhost without hardcoding an IP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/part-of: todo-app
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30080

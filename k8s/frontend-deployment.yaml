@@ -9,8 +9,13 @@ metadata:
   labels:
     app.kubernetes.io/name: web
     app.kubernetes.io/part-of: todo-app
+  annotations:
+    kubernetes.io/change-cause: "RollingUpdate hardening (minReadySeconds, preStop drain, explicit restartPolicy)"
 spec:
   replicas: 2
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  progressDeadlineSeconds: 120
   selector:
     matchLabels:
       app.kubernetes.io/name: web
@@ -25,6 +30,8 @@ spec:
         app.kubernetes.io/name: web
         app.kubernetes.io/part-of: todo-app
     spec:
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 15
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -62,6 +69,10 @@ spec:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 20
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 3"]
           volumeMounts:
             - name: tmp
               mountPath: /tmp   # nginx pid file + temp buffers (compose used tmpfs /tmp)

@@ -11,6 +11,9 @@ metadata:
 spec:
   serviceName: mongodb          # the headless Service that gives pods DNS names
   replicas: 1                   # a single standalone MongoDB (no replica set)
+  revisionHistoryLimit: 5
+  updateStrategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app.kubernetes.io/name: mongodb
@@ -20,6 +23,7 @@ spec:
         app.kubernetes.io/name: mongodb
         app.kubernetes.io/part-of: todo-app
     spec:
+      restartPolicy: Always
       automountServiceAccountToken: false   # MongoDB never talks to the Kubernetes API
       terminationGracePeriodSeconds: 30     # time for a clean shutdown (flush to disk)
       securityContext:

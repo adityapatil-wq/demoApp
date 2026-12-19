@@ -31,6 +31,11 @@ Everything lives in the namespace **`todo-app`**. MongoDB and Mongo Express are 
 | `ingress.yaml` | Host `todo.local` over HTTPS: `/todos` → api, `/` → web. Also a no-host fallback rule for plain `http://localhost` |
 | `kustomization.yaml` | Lets `kubectl apply -k k8s/` apply all of the above in one go |
 | `mongo-express/` | Optional admin UI (separate folder, so it's not applied by default) |
+| `etcd-ops.sh` | Inspects `etcd-minikube` health, `/registry/…/todo-app/` keys, and verifies `etcdutl` snapshots |
+| `dashboard.sh` | Enables `dashboard` + `metrics-server` addons, prints `kubectl top`, and opens Dashboard |
+| `rolling-update.sh` | Verifies zero-downtime `RollingUpdate` + `rollout undo` on `deploy/api` while polling `/health` |
+| `restart-policy/` | `Job` (`OnFailure`), one-shot `Pod` (`Never`), and `demo-restart-policies.sh` test script |
+| `services/` | `NodePort`, `LoadBalancer`, `ExternalName` manifests + `verify-services.sh` (DNS, Types, Discovery) |
 
 > A separate `mongo-pvc.yaml` was not needed: the StatefulSet's `volumeClaimTemplates` creates the PVC
 > `data-mongodb-0` automatically. That is the standard pattern for StatefulSets.
@@ -331,6 +336,54 @@ with `--wiredTigerCacheSizeGB=0.25`. Check usage with `minikube addons enable me
 
 **Scaling** — `kubectl scale` changes replicas; the Service automatically load-balances across the new pods.
 Works for `api`/`web` because they are stateless; all state is in MongoDB.
+
+---
+
+## Implemented Topics: etcd, Rolling Updates, Dashboard, Restart Policies & Services
+
+### 1. etcd (cluster state & snapshots)
+Minikube runs `etcd-minikube` as a static pod in `kube-system` (`registry.k8s.io/etcd:3.7.0-0`, distroless image with `etcdctl` and `etcdutl` built in; no host `etcdctl` needed). All `todo-app` Kubernetes objects live under `/registry/<resource>/todo-app/...`:
+```bash
+./k8s/etcd-ops.sh health                                      # endpoint health, Raft status, member list
+./k8s/etcd-ops.sh keys todo-app                               # list all todo-app keys in etcd
+./k8s/etcd-ops.sh get /registry/configmaps/todo-app/api-config
+./k8s/etcd-ops.sh snapshot                                    # save + verify snapshot via etcdutl
+```
+
+### 2. Rolling Updates (zero-downtime deployments)
+`api-deployment.yaml` and `frontend-deployment.yaml` configure `strategy: RollingUpdate` (`maxUnavailable: 0`, `maxSurge: 1`), `minReadySeconds: 5`, `revisionHistoryLimit: 5`, `progressDeadlineSeconds: 120`, `terminationGracePeriodSeconds: 15`, and a `lifecycle.preStop` (`sleep 3`) so `kube-proxy` and `ingress-nginx` drain endpoints before `SIGTERM` shuts down Node/nginx.
+```bash
+./k8s/rolling-update.sh   # runs a live RollingUpdate + rollback while probing api:3000/health
+```
+
+### 3. Minikube Dashboard & Metrics Server
+Both `dashboard` and `metrics-server` addons integrate so the Dashboard renders live CPU/memory metrics alongside `todo-app` Deployments, StatefulSets, Services, and Ingresses:
+```bash
+./k8s/dashboard.sh status   # ensure addons ready + show kubectl top nodes & pods -n todo-app
+./k8s/dashboard.sh url      # print the local proxy URL
+./k8s/dashboard.sh open     # launch the Dashboard in the browser
+```
+
+### 4. Pod Restart Policy (`Always`, `OnFailure`, `Never`)
+- **`Always`** (explicit in `api-deployment.yaml`, `frontend-deployment.yaml`, `mongo-statefulset.yaml`, `mongo-express/deployment.yaml`): required for Deployments/StatefulSets; kubelet always restarts exited containers.
+- **`OnFailure`** (`k8s/restart-policy/job-health-check.yaml`): used by `Job/todo-db-healthcheck` so transient failures retry in-place up to `backoffLimit: 3` and stop once `exit 0` (`Completed`).
+- **`Never`** (`k8s/restart-policy/pod-oneshot-discovery.yaml`): used by `Pod/todo-discovery-oneshot` so containers never restart even on failure (`RESTARTS=0`, preserving logs).
+```bash
+./k8s/restart-policy/demo-restart-policies.sh   # demonstrates and verifies all 3 modes live
+```
+
+### 5. Service: Types, DNS & Discovery
+- **Types**:
+  - `ClusterIP`: `api` (`:3000`), `web` (`:8080`), `mongo-express` (`:8081`)
+  - `Headless` (`clusterIP: None`): `mongodb` (`:27017` → returns Pod IP directly for StatefulSet `mongodb-0`)
+  - `NodePort`: `k8s/services/web-nodeport.yaml` (`web-nodeport` on node port `30080`; access on macOS via `minikube service web-nodeport -n todo-app --url`)
+  - `LoadBalancer`: `k8s/services/api-loadbalancer.yaml` (`api-loadbalancer`, gets `127.0.0.1` when `minikube tunnel` runs)
+  - `ExternalName`: `k8s/services/api-externalname.yaml` (`todo-api-alias` in `default` → CNAME `api.todo-app.svc.cluster.local`)
+- **DNS (CoreDNS at `10.96.0.10`)**: short name (`api`), FQDN (`api.todo-app.svc.cluster.local`), headless (`mongodb.todo-app.svc.cluster.local`), StatefulSet Pod DNS (`mongodb-0.mongodb.todo-app.svc.cluster.local`), SRV (`_http._tcp.api.todo-app.svc.cluster.local`), and CNAME (`todo-api-alias.default.svc.cluster.local`).
+- **Discovery**: `EndpointSlices` (driven by pod labels + readiness probes), `kube-proxy` iptables NAT rules (`KUBE-SVC-*`), and kubelet env-var injection (`API_SERVICE_HOST`, `WEB_SERVICE_HOST`).
+```bash
+./k8s/services/verify-services.sh
+```
 
 ---
 

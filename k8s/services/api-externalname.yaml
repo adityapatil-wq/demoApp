@@ -1,0 +1,12 @@
+# ExternalName Service in the `default` namespace acting as a CoreDNS CNAME alias
+# to the `api` Service inside `todo-app`. Has no ClusterIP and no EndpointSlice.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-api-alias
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: todo-app
+spec:
+  type: ExternalName
+  externalName: api.todo-app.svc.cluster.local

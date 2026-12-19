@@ -1,0 +1,60 @@
+# Kubernetes Job demonstrating restartPolicy: OnFailure against the live todo-app stack.
+# If MongoDB or the API is temporarily unreachable, kubelet restarts the container
+# inside the same Pod (up to backoffLimit: 3). Once it exits 0, the Pod stays Completed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: todo-db-healthcheck
+  namespace: todo-app
+  labels:
+    app.kubernetes.io/name: todo-db-healthcheck
+    app.kubernetes.io/part-of: todo-app
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-db-healthcheck
+        app.kubernetes.io/part-of: todo-app
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: healthcheck
+          image: aditya9790/todo-api:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - -e
+            - |
+              import('node:dns/promises').then(async ({ lookup }) => {
+                const mongo = await lookup('mongodb.todo-app.svc.cluster.local');
+                const api = await lookup('api.todo-app.svc.cluster.local');
+                console.log('DNS mongodb ->', mongo.address);
+                console.log('DNS api     ->', api.address);
+                const health = await fetch('http://api.todo-app.svc.cluster.local:3000/health');
+                if (!health.ok) throw new Error('API /health failed: ' + health.status);
+                const todos = await fetch('http://api.todo-app.svc.cluster.local:3000/todos');
+                if (!todos.ok) throw new Error('API /todos failed: ' + todos.status);
+                const items = await todos.json();
+                console.log('Health:', await health.json(), '| Todo count:', items.length);
+              }).catch((err) => { console.error(err); process.exit(1); });
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
