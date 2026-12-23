@@ -1,0 +1,15 @@
+dependencies:
+- name: todo-lib
+  repository: file://../charts/todo-lib
+  version: 0.1.0
+- name: microservice
+  repository: file://../charts/microservice
+  version: 0.1.0
+- name: microservice
+  repository: file://../charts/microservice
+  version: 0.1.0
+- name: mongodb
+  repository: file://../charts/mongodb
+  version: 0.1.0
+digest: sha256:ee7b6279edc4b85d97ee96fa8d1b1d7f0533e051a764c478d8abd45e8faceaab
+generated: "2026-12-23T12:39:32.068327+05:30"

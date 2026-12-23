@@ -1,0 +1,17 @@
+Release "{{ .Release.Name }}" ({{ .Chart.Name }}-{{ .Chart.Version }}) is in namespace "{{ .Release.Namespace }}".
+
+Microservices:
+  api      -> svc/{{ include "todo-app.apiName" . }}:{{ .Values.api.service.port }}
+  web      -> svc/{{ include "todo-app.webName" . }}:{{ .Values.web.service.port }}
+  mongodb  -> svc/{{ include "todo-app.mongoName" . }}:27017 (headless)
+
+Check:
+  kubectl get all,ingress,pvc -n {{ .Release.Namespace }}
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- if .Values.ingress.enabled }}
+
+Open in the browser:
+  kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8088:80
+  curl -s --resolve {{ .Values.ingress.host }}:8088:127.0.0.1 http://{{ .Values.ingress.host }}:8088/todos
+  (browser: add "127.0.0.1 {{ .Values.ingress.host }}" to /etc/hosts, then http://{{ .Values.ingress.host }}:8088)
+{{- end }}

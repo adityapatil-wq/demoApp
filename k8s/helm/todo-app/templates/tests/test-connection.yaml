@@ -1,0 +1,38 @@
+# `helm test <release>` runs this Pod; exit 0 = PASSED.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-test-connection
+  labels:
+    {{- include "todo-lib.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          echo "api /health (API + MongoDB):"; wget -qO- http://{{ include "todo-app.apiName" . }}:{{ .Values.api.service.port }}/health; echo
+          echo "api /todos:";                  wget -qO- http://{{ include "todo-app.apiName" . }}:{{ .Values.api.service.port }}/todos; echo
+          echo "web /healthz:";                wget -qO- http://{{ include "todo-app.webName" . }}:{{ .Values.web.service.port }}/healthz
+          echo "ALL CHECKS PASSED"
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 5m, memory: 8Mi }
+        limits: { cpu: 50m, memory: 16Mi }

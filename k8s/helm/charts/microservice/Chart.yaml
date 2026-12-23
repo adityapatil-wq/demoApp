@@ -1,0 +1,13 @@
+# ONE generic chart for every stateless microservice (here: api and web).
+# The umbrella chart installs it twice under different aliases, each with its
+# own values - the "one chart, many microservices" pattern.
+apiVersion: v2
+name: microservice
+description: Generic Deployment + Service (+ ConfigMap, HPA) for a stateless microservice
+type: application
+version: 0.1.0
+appVersion: "latest"
+dependencies:
+  - name: todo-lib
+    version: 0.1.0
+    repository: file://../todo-lib

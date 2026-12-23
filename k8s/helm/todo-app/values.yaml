@@ -1,0 +1,125 @@
+# Values for the WHOLE app. A top-level key named like a subchart alias
+# (api:, web:, mongodb:) is passed to that subchart as its .Values.
+
+global:
+  partOf: todo-app            # app.kubernetes.io/part-of label in every chart
+
+# ---- MongoDB credentials (Secret "<release>-db-auth") ----------------------
+auth:
+  rootUser: admin
+  # Empty = Helm generates a random 24-char password on first install and
+  # re-reads it from the cluster (lookup) on every upgrade, so it never changes.
+  rootPassword: ""
+  dbName: To-do-app
+
+# ---- Ingress ----------------------------------------------------------------
+ingress:
+  enabled: true
+  className: nginx
+  host: todo-helm.local       # different host than the kubectl-managed app (todo.local)
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 16k
+  tls:
+    enabled: false
+    secretName: ""            # e.g. todo-helm-tls
+
+# ---- Microservice 1: Express API --------------------------------------------
+api:
+  enabled: true
+  nameOverride: api
+  component: backend
+  image:
+    repository: aditya9790/todo-api
+    tag: latest
+    pullPolicy: Always        # ":latest" moves, so always check Docker Hub
+  containerPort: 3000
+  service:
+    port: 3000
+  config:
+    DB_NAME: To-do-app
+    PORT: "3000"
+    NODE_ENV: production
+  env:
+    - name: MONGO_URL
+      valueFrom:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-db-auth'
+          key: MONGO_URL
+  # Wait for MongoDB instead of crash-looping on the first install.
+  initContainers:
+    - name: wait-for-mongodb
+      image: busybox:1.36
+      command: ["sh", "-c", "until nc -z -w 2 {{ .Release.Name }}-mongodb 27017; do echo waiting for mongodb; sleep 2; done"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 5m, memory: 8Mi }
+        limits: { cpu: 50m, memory: 16Mi }
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000           # "node" user
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  readinessProbe:
+    httpGet: { path: /health, port: http }
+    initialDelaySeconds: 3
+    periodSeconds: 10
+    timeoutSeconds: 3
+  livenessProbe:
+    tcpSocket: { port: http }
+    initialDelaySeconds: 10
+    periodSeconds: 15
+    timeoutSeconds: 3
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 50
+
+# ---- Microservice 2: Flutter Web (nginx) ------------------------------------
+web:
+  enabled: true
+  nameOverride: web
+  component: frontend
+  replicaCount: 2
+  image:
+    repository: aditya9790/demoapp-web
+    tag: "1.1.0"              # built with empty API_URL -> calls /todos on same origin
+  containerPort: 8080
+  service:
+    port: 8080
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101            # "nginx" user
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi }
+  readinessProbe:
+    httpGet: { path: /healthz, port: http }
+    periodSeconds: 10
+  livenessProbe:
+    httpGet: { path: /healthz, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 20
+  tmpVolume:
+    enabled: true
+    medium: Memory
+    sizeLimit: 16Mi
+
+# ---- Microservice 3: MongoDB ------------------------------------------------
+mongodb:
+  enabled: true
+  auth:
+    existingSecret: '{{ .Release.Name }}-db-auth'
+  persistence:
+    size: 1Gi

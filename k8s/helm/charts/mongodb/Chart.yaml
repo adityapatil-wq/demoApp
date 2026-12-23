@@ -1,0 +1,11 @@
+# Stateful part of the app: a single standalone MongoDB with its own PVC.
+apiVersion: v2
+name: mongodb
+description: Standalone MongoDB StatefulSet + headless Service
+type: application
+version: 0.1.0
+appVersion: "9.0"
+dependencies:
+  - name: todo-lib
+    version: 0.1.0
+    repository: file://../todo-lib

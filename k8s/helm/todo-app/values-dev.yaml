@@ -1,0 +1,9 @@
+# Environment override: smallest footprint for a laptop.
+#   helm upgrade --install todo ./todo-app -n todo-helm -f todo-app/values-dev.yaml
+# Only the keys listed here change; everything else comes from values.yaml.
+api:
+  autoscaling:
+    enabled: false
+  replicaCount: 1
+web:
+  replicaCount: 1

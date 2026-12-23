@@ -1,0 +1,37 @@
+nameOverride: ""
+fullnameOverride: ""
+component: database
+
+image:
+  repository: mongo
+  tag: ""                   # defaults to appVersion (9.0)
+  pullPolicy: IfNotPresent
+
+auth:
+  # REQUIRED: Secret with MONGO_INITDB_ROOT_USERNAME / MONGO_INITDB_ROOT_PASSWORD.
+  # Rendered with `tpl`, so '{{ .Release.Name }}-db-auth' works.
+  existingSecret: ""
+
+wiredTigerCacheSizeGB: 0.25 # keep the cache inside the memory limit
+
+persistence:
+  size: 1Gi
+  storageClass: ""          # "" = cluster default (minikube: standard)
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999            # "mongodb" user of the official image
+  runAsGroup: 999
+  fsGroup: 999
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

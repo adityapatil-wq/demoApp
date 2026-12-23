@@ -1,0 +1,6 @@
+dependencies:
+- name: todo-lib
+  repository: file://../todo-lib
+  version: 0.1.0
+digest: sha256:a95bcd38cee59e23fb6c24ab2aa27962d5737bc285acc7c97d9aaa0bdfffdfc4
+generated: "2026-12-23T12:39:29.855757+05:30"

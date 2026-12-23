@@ -54,3 +54,6 @@ node_modules/
 # Kubernetes: never commit real secret manifests
 k8s/*.local.yaml
 k8s/*secret*.local.*
+
+# Helm: packaged dependencies are rebuilt by `helm dependency build`
+k8s/helm/**/charts/*.tgz

@@ -1,0 +1,29 @@
+# UMBRELLA chart: installs the whole to-do app (3 microservices) as ONE release.
+#   api   -> charts/microservice (alias "api")
+#   web   -> charts/microservice (alias "web")   <- same chart reused
+#   mongodb -> charts/mongodb
+# `helm dependency update` copies them into ./charts/ as .tgz files.
+apiVersion: v2
+name: todo-app
+description: Flutter Web + Express API + MongoDB to-do app, deployed as one Helm release
+type: application
+version: 0.1.0
+appVersion: "1.1.0"
+dependencies:
+  - name: todo-lib
+    version: 0.1.0
+    repository: file://../charts/todo-lib
+  - name: microservice
+    alias: api
+    version: 0.1.0
+    repository: file://../charts/microservice
+    condition: api.enabled
+  - name: microservice
+    alias: web
+    version: 0.1.0
+    repository: file://../charts/microservice
+    condition: web.enabled
+  - name: mongodb
+    version: 0.1.0
+    repository: file://../charts/mongodb
+    condition: mongodb.enabled

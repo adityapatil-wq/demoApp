@@ -1,0 +1,15 @@
+# Headless Service: stable DNS for the StatefulSet pod, never exposed outside.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "todo-lib.fullname" . }}
+  labels:
+    {{- include "todo-lib.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "todo-lib.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: mongodb

@@ -1,0 +1,7 @@
+# LIBRARY chart: holds only named templates ("functions") shared by the other
+# charts. It renders nothing by itself and cannot be installed on its own.
+apiVersion: v2
+name: todo-lib
+description: Shared named templates (names, labels, security defaults) for the todo-app charts
+type: library
+version: 0.1.0
